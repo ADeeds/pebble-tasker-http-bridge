@@ -379,6 +379,7 @@ test('tasker router normalizes both plugin events and Switchboard click/double-c
     path: '/tasker-http-bridge',
     headers: { 'X-Pebble-Plugin': 'tasker-http-bridge', Authorization: 'Bearer tok123' },
     expectedToken: 'tok123',
+    clientIp: '127.0.0.1',
     body: JSON.stringify({
       source: 'tasker-http-bridge',
       action: 'create_note',
@@ -391,6 +392,7 @@ test('tasker router normalizes both plugin events and Switchboard click/double-c
   assert.equal(noteVars.pebble_type, 'note');
   assert.equal(noteVars.pebble_text, 'Buy coffee beans');
   assert.equal(noteVars.pebble_authorized, 'true');
+  assert.equal(noteVars.pebble_is_localhost, 'true');
 
   const doubleClickVars = routePebbleHttpEvent({
     path: '/index-gesture',
@@ -426,9 +428,11 @@ test('tasker router normalizes both plugin events and Switchboard click/double-c
     path: '/tasker-http-bridge',
     headers: { Authorization: 'Bearer wrong' },
     expectedToken: 'tok123',
+    clientIp: '192.168.1.50',
     body: JSON.stringify({ source: 'tasker-http-bridge', messageType: 'note', text: 'x' }),
   });
   assert.equal(badAuth.pebble_authorized, 'false');
+  assert.equal(badAuth.pebble_is_localhost, 'false');
 });
 
 test('pack-plugin-pbw.py builds a valid manifestVersion 2 plugin-only .pbw', () => {
@@ -462,6 +466,24 @@ test('Tasker_HTTP_Bridge_Sample.tsk.xml is valid and sanitized', () => {
   assert.ok(xml.includes('<Str sr="arg3" ve="3">'));
   assert.ok(xml.includes('<Str sr="arg5" ve="3">%http_request_body</Str>'));
   assert.ok(xml.includes('<Int sr="arg12" val="1"/>'));
+  assert.ok(xml.includes('YOUR_WEBHOOK_SECRET'));
+  assert.equal(/\b10\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(xml), false);
+});
+
+test('Tasker_HTTP_Bridge_Sample.prf.xml has Event 2089, Only On Wifi=0, localhost guard, and is sanitized', () => {
+  const prfPath = path.join(ROOT, 'tasker/Tasker_HTTP_Bridge_Sample.prf.xml');
+  assert.ok(fs.existsSync(prfPath), 'tasker/Tasker_HTTP_Bridge_Sample.prf.xml should exist');
+  const xml = fs.readFileSync(prfPath, 'utf8');
+  assert.ok(xml.includes('<Profile'));
+  assert.ok(xml.includes('<code>2089</code>'));
+  assert.ok(xml.includes('<Int sr="arg1" val="1821"/>'));
+  assert.ok(xml.includes('<Int sr="arg6" val="0"/>'));
+  assert.ok(xml.includes('<code>137</code>'));
+  assert.ok(xml.includes('%http_request_ip_address_v4'));
+  assert.ok(xml.includes('<op>3</op>'));
+  assert.ok(xml.includes('<code>339</code>'));
+  assert.ok(xml.includes('%http_request_body'));
+  assert.ok(xml.includes('192.0.2.10'));
   assert.ok(xml.includes('YOUR_WEBHOOK_SECRET'));
   assert.equal(/\b10\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(xml), false);
 });

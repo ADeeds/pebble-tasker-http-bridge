@@ -30,11 +30,19 @@ function toSafeTimestamp(epochMs) {
   return d.toISOString().replace(/:/g, '-');
 }
 
+function isLoopbackIp(ip) {
+  var s = String(ip || '').trim().toLowerCase();
+  return s === '127.0.0.1' || s === '::1' || s === '::ffff:127.0.0.1';
+}
+
 function routePebbleHttpEvent(input) {
   var rawBody = input && input.body ? String(input.body) : '';
   var headers = parseHeaders(input && input.headers);
   var reqPath = input && input.path ? String(input.path) : '';
   var expectedToken = input && input.expectedToken ? String(input.expectedToken).trim() : '';
+  var clientIp = input && input.clientIp !== undefined && input.clientIp !== null
+    ? String(input.clientIp).trim()
+    : '';
 
   var authorized = true;
   if (expectedToken) {
@@ -73,6 +81,8 @@ function routePebbleHttpEvent(input) {
     pebble_timestamp: '',
     pebble_payload: '',
     pebble_authorized: authorized ? 'true' : 'false',
+    pebble_client_ip: clientIp,
+    pebble_is_localhost: clientIp ? (isLoopbackIp(clientIp) ? 'true' : 'false') : '',
     pebble_raw_json: rawBody,
   };
 
@@ -128,6 +138,7 @@ if (typeof local === 'function' && typeof setLocal === 'function') {
     headers: local('http_request_headers'),
     path: local('http_request_path'),
     expectedToken: local('expected_token'),
+    clientIp: local('http_request_ip_address_v4'),
   });
   var outKeys = Object.keys(routed);
   for (var i = 0; i < outKeys.length; i++) {

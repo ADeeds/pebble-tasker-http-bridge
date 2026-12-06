@@ -24,13 +24,20 @@ Every plugin POST to `/tasker-http-bridge` includes:
 
 ## Tasker Setup
 
+**Fastest setup (one-tap Profile + Task import):**
+- Import [`tasker/Tasker_HTTP_Bridge_Sample.prf.xml`](tasker/Tasker_HTTP_Bridge_Sample.prf.xml) in Tasker (**Profiles tab → tap + → Import Profile**), then replace the placeholder URL (`http://192.0.2.10:8080/webhooks/example`) and `X-Webhook-Token` (`YOUR_WEBHOOK_SECRET`) with your own endpoint.
+- It comes pre-configured with **Only On Wifi** unchecked (so it works on cellular too), a **localhost IP guard** (`Stop` if `%http_request_ip_address_v4` doesn't match `127.0.0.1/::ffff:127.0.0.1/::1`), and forwards `%http_request_body` verbatim.
+
+**Manual setup:**
 1. Create a Profile: **Event → Net → HTTP Request**
    - **Port:** `1821`
    - **Method:** `POST`
    - **Path:** `*`
    - **Quick Response:** `OK` (or leave blank and end your Task with an **HTTP Response** action using Request ID `%http_request_id`, Status `200`, and Body `{"text":"Done"}`).
+   - **Only On Wifi:** leave **unchecked** so it works away from Wi-Fi.
+   - *(Optional security)* Add **Action 0: Task → Stop** with `If %http_request_ip_address_v4 !~ 127.0.0.1/::ffff:127.0.0.1/::1` so LAN devices cannot trigger it.
 2. Add a **Code → JavaScriptlet** action at the top of your Task and paste [`tasker/pebble_index_router.js`](tasker/pebble_index_router.js) (or reference it as a file).
-   - **Quick-start webhook forwarding:** Alternatively, import [`tasker/Tasker_HTTP_Bridge_Sample.tsk.xml`](tasker/Tasker_HTTP_Bridge_Sample.tsk.xml) in Tasker (**Tasks → Import Task**) and replace the placeholder URL (`http://192.0.2.10:8080/webhooks/example`) and `X-Webhook-Token` (`YOUR_WEBHOOK_SECRET`) with your own endpoint. It forwards `%http_request_body` verbatim (preserving `text`, `messageType`, `timestamp`, `deadline`, `list`, `profile`, `gesture`, `clicks`, etc.). If your downstream webhook expects a minimal `{"message": "..."}` body instead, run `tasker/pebble_index_router.js` first and send `{"message": "%pebble_text"}`.
+   - Or import [`tasker/Tasker_HTTP_Bridge_Sample.tsk.xml`](tasker/Tasker_HTTP_Bridge_Sample.tsk.xml) for the Task alone. If your downstream webhook expects a minimal `{"message": "..."}` body instead of the full envelope, send `{"message": "%http_request_body.text"}` (or run `tasker/pebble_index_router.js` first and send `{"message": "%pebble_text"}`).
 3. Branch on the normalized local variables set by the router:
    - `%pebble_type`: `note`, `reminder`, `agent`, `task`, `test`, `click`, `double-click`, `triple-click`, `single-click-hold`, `double-click-hold`
    - `%pebble_source`: `plugin` or `switchboard`
