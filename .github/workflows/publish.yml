@@ -1,0 +1,58 @@
+name: Publish to Pebble App Store
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: "Release notes for this App Store release"
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build plugin PBW
+        run: npm run build
+
+      - name: Render store icons
+        run: |
+          sudo apt-get update && sudo apt-get install -y librsvg2-bin
+          npm run build:icons
+
+      - name: Install pebble-tool
+        run: |
+          pip install uv
+          uv tool install pebble-tool
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Publish release to Pebble App Store
+        env:
+          PEBBLE_FIREBASE_ID_TOKEN: ${{ secrets.PEBBLE_FIREBASE_ID_TOKEN }}
+          RELEASE_NOTES: ${{ github.event.inputs.release_notes || github.event.release.body || '' }}
+        run: |
+          pebble publish \
+            --pbw build/tasker-http-bridge.pbw \
+            --non-interactive \
+            --is-published \
+            --release-notes "$RELEASE_NOTES"

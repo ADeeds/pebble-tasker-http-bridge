@@ -60,8 +60,7 @@
     }
     input[type="text"],
     input[type="number"],
-    input[type="password"],
-    textarea {
+    input[type="password"] {
       width: 100%;
       padding: 10px 11px;
       font-size: 15px;
@@ -71,7 +70,6 @@
       border: 1px solid var(--border);
       border-radius: 8px;
     }
-    textarea { min-height: 74px; resize: vertical; }
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
     .check {
@@ -144,18 +142,15 @@
     </div>
 
     <div class="row">
-      <div style="flex: 2;">
-        <label class="field" for="host">Tasker Host</label>
-        <input id="host" type="text" value="127.0.0.1" placeholder="127.0.0.1">
-      </div>
       <div style="flex: 1;">
-        <label class="field" for="port">Port</label>
+        <label class="field" for="port">Local Port (<code>127.0.0.1</code>)</label>
         <input id="port" type="number" value="1821" min="1" max="65535">
       </div>
+      <div style="flex: 2;">
+        <label class="field" for="path">Endpoint Path</label>
+        <input id="path" type="text" value="/tasker-http-bridge" placeholder="/tasker-http-bridge">
+      </div>
     </div>
-
-    <label class="field" for="path">Endpoint Path</label>
-    <input id="path" type="text" value="/tasker-http-bridge" placeholder="/tasker-http-bridge">
 
     <label class="field" for="token">Optional Bearer Secret (stored encrypted)</label>
     <input id="token" type="password" placeholder="Leave blank if unused">
@@ -180,12 +175,6 @@
       <input id="enableAgent" type="checkbox" checked>
       <label for="enableAgent">Agent &amp; Hold-to-Talk (<code>send_to_agent</code>)</label>
     </div>
-
-    <label class="field" for="reminderLists">Named Reminder Lists (one per line)</label>
-    <textarea id="reminderLists" placeholder="Shopping&#10;Todo"></textarea>
-
-    <label class="field" for="agentProfiles">Named Tasker Profiles (one per line)</label>
-    <textarea id="agentProfiles" placeholder="Default&#10;Home"></textarea>
   </div>
 
   <div class="buttons">
@@ -202,7 +191,7 @@
         <li>In Tasker, create a Profile: <strong>Event → Net → HTTP Request</strong>.</li>
         <li>Set <strong>Port</strong> to <code>1821</code>, <strong>Method</strong> to <code>POST</code>, and <strong>Path</strong> to <code>*</code>.</li>
         <li>Set <strong>Quick Response</strong> to <code>OK</code> (or end your Task with an <strong>HTTP Response</strong> action returning text or <code>{"text":"Done"}</code>).</li>
-        <li>In your Task, parse <code>%http_request_body</code> (or run <code>tasker/pebble_index_router.js</code> in a JavaScriptlet).</li>
+        <li>In your Task, parse <code>%http_request_body</code> (or import the sample Tasker profile / router from <a href="https://github.com/ADeeds/pebble-tasker-http-bridge" target="_blank" rel="noopener">github.com/ADeeds/pebble-tasker-http-bridge</a>).</li>
       </ol>
       <p><strong>For instant Single / Double / Triple Click events:</strong></p>
       <p class="hint">In Index Settings → Button Switchboard, set Click / Double click / Triple click to <strong>Webhook</strong> and paste:</p>
@@ -222,15 +211,12 @@
     var tokenHintEl = document.getElementById('tokenHint');
 
     var enabledEl = document.getElementById('enabled');
-    var hostEl = document.getElementById('host');
     var portEl = document.getElementById('port');
     var pathEl = document.getElementById('path');
     var tokenEl = document.getElementById('token');
     var enableNotesEl = document.getElementById('enableNotes');
     var enableRemindersEl = document.getElementById('enableReminders');
     var enableAgentEl = document.getElementById('enableAgent');
-    var reminderListsEl = document.getElementById('reminderLists');
-    var agentProfilesEl = document.getElementById('agentProfiles');
 
     var saveBtn = document.getElementById('saveBtn');
     var testBtn = document.getElementById('testBtn');
@@ -255,31 +241,25 @@
       if (!state || !state.config) return;
       var c = state.config;
       enabledEl.checked = Boolean(c.enabled);
-      hostEl.value = c.host || '127.0.0.1';
       portEl.value = c.port || 1821;
       pathEl.value = c.path || '/tasker-http-bridge';
       enableNotesEl.checked = Boolean(c.enableNotes);
       enableRemindersEl.checked = Boolean(c.enableReminders);
       enableAgentEl.checked = Boolean(c.enableAgent);
-      reminderListsEl.value = (c.reminderLists || []).join('\n');
-      agentProfilesEl.value = (c.agentProfiles || []).join('\n');
       tokenHintEl.textContent = state.hasToken ? 'Bearer secret saved' : 'No secret set';
-      urlPill.textContent = state.url || ('http://' + hostEl.value + ':' + portEl.value + pathEl.value);
-      gestureUrlEl.textContent = 'http://' + (c.host || '127.0.0.1') + ':' + (c.port || 1821) + '/index-gesture';
+      urlPill.textContent = state.url || ('http://127.0.0.1:' + portEl.value + pathEl.value);
+      gestureUrlEl.textContent = 'http://127.0.0.1:' + (c.port || 1821) + '/index-gesture';
       renderPermission(state.permission);
     }
 
     function collectConfig() {
       return {
         enabled: enabledEl.checked,
-        host: hostEl.value.trim(),
         port: Number(portEl.value),
         path: pathEl.value.trim(),
         enableNotes: enableNotesEl.checked,
         enableReminders: enableRemindersEl.checked,
-        enableAgent: enableAgentEl.checked,
-        reminderLists: reminderListsEl.value,
-        agentProfiles: agentProfilesEl.value
+        enableAgent: enableAgentEl.checked
       };
     }
 
@@ -329,7 +309,6 @@
         var cfg = collectConfig();
         var res = await send({
           type: 'sendTestEvent',
-          host: cfg.host,
           port: cfg.port,
           path: cfg.path
         });

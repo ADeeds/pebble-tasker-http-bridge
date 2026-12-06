@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "author": "ADeeds",
   "license": "Apache-2.0",
+  "repository": "https://github.com/ADeeds/pebble-tasker-http-bridge",
   "private": true,
   "scripts": {
     "test": "node --test test/*.test.js",
-    "build": "python3 scripts/pack-plugin-pbw.py ."
+    "build": "python3 scripts/pack-plugin-pbw.py .",
+    "build:icons": "sh scripts/render-icons.sh"
   },
   "pebble": {
     "displayName": "Tasker HTTP Bridge",
@@ -85,7 +87,7 @@
               "shortText"
             ]
           },
-          "supportsMultiple": true,
+          "supportsMultiple": false,
           "callerPermissions": [],
           "suggestedRefreshIntervalSec": 300
         },
@@ -117,7 +119,7 @@
               "shortText"
             ]
           },
-          "supportsMultiple": true,
+          "supportsMultiple": false,
           "callerPermissions": [],
           "suggestedRefreshIntervalSec": 300
         }
@@ -176,7 +178,7 @@
         },
         {
           "name": "create_reminder",
-          "description": "Send a reminder or list item to Tasker, with optional due time and named list.",
+          "description": "Send a reminder or list item to Tasker, with optional due time.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -241,7 +243,7 @@
         },
         {
           "name": "send_to_agent",
-          "description": "Send a message or verbatim voice transcript to Tasker, optionally targeting a configured profile from agent/chats.",
+          "description": "Send a message or verbatim voice transcript to Tasker.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -255,7 +257,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Optional Tasker profile id or name from agent/chats."
+                "description": "Optional target id from agent/chats."
               }
             },
             "required": [

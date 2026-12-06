@@ -140,29 +140,29 @@ async function withMockTaskerServer(handler) {
   };
 }
 
-test('sources report configured state, destinations, lists, and agent profiles', async () => {
+test('sources report configured state and single default destinations', async () => {
   const h = createPluginHarness({ permissionState: 'granted' });
 
   const notesCfg = await h.readSource('notes', 'configured');
   assert.equal(notesCfg.kind, 'data');
   assert.equal(notesCfg.envelope.instances[0].properties.configured.boolean.value, true);
 
+  const notesDest = await h.readSource('notes', 'destination');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(notesDest.envelope.instances.map((i) => ({ id: i.instanceId, name: i.properties.name.shortText.text })))),
+    [{ id: 'default', name: 'Tasker HTTP Bridge' }]
+  );
+
   const lists = await h.readSource('reminders', 'list');
   assert.deepEqual(
     JSON.parse(JSON.stringify(lists.envelope.instances.map((i) => ({ id: i.instanceId, name: i.properties.name.shortText.text })))),
-    [
-      { id: 'shopping', name: 'Shopping' },
-      { id: 'todo', name: 'Todo' },
-    ]
+    [{ id: 'default', name: 'Tasker HTTP Bridge' }]
   );
 
   const chats = await h.readSource('agent', 'chats');
   assert.deepEqual(
     JSON.parse(JSON.stringify(chats.envelope.instances.map((i) => ({ id: i.instanceId, name: i.properties.name.shortText.text })))),
-    [
-      { id: 'default', name: 'Default' },
-      { id: 'home', name: 'Home' },
-    ]
+    [{ id: 'default', name: 'Tasker HTTP Bridge' }]
   );
 
   // Permission prompt/denied flips configured to false without network I/O.
@@ -221,7 +221,7 @@ test('create_note sends verbatim text and complete metadata over local HTTP', as
   }
 });
 
-test('create_reminder sends due_iso, UTC deadline, lead time, and resolved list name', async () => {
+test('create_reminder sends due_iso, UTC deadline, and lead time', async () => {
   const srv = await withMockTaskerServer((_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('Reminder added');
@@ -231,7 +231,7 @@ test('create_reminder sends due_iso, UTC deadline, lead time, and resolved list 
     const h = createPluginHarness();
     await h.sendConfig({
       type: 'saveConfig',
-      config: { port: srv.port, reminderLists: ['Groceries', 'Work Tasks'] },
+      config: { port: srv.port },
     });
 
     const bad = await h.invokeAction('create_reminder', {
@@ -246,7 +246,7 @@ test('create_reminder sends due_iso, UTC deadline, lead time, and resolved list 
       due_iso: '2026-12-06T14:30:00-08:00',
       timezone: 'America/Los_Angeles',
       notify_before_ms: 900000,
-      instanceId: 'work-tasks',
+      instanceId: 'default',
     });
 
     assert.equal(res.ok, true);
@@ -263,14 +263,13 @@ test('create_reminder sends due_iso, UTC deadline, lead time, and resolved list 
     assert.equal(body.timezone, 'America/Los_Angeles');
     assert.equal(body.notifyBeforeMs, 900000);
     assert.equal(body.notify_before_seconds, 900);
-    assert.equal(body.listId, 'work-tasks');
-    assert.equal(body.list, 'Work Tasks');
+    assert.equal(body.destinationId, 'default');
   } finally {
     await srv.close();
   }
 });
 
-test('send_to_agent and trigger_tasker route profiles, variables, and Bearer auth', async () => {
+test('send_to_agent and trigger_tasker route variables and Bearer auth', async () => {
   const srv = await withMockTaskerServer((req, res) => {
     if (req.headers['authorization'] !== 'Bearer super-secret') {
       res.writeHead(401);
@@ -285,7 +284,7 @@ test('send_to_agent and trigger_tasker route profiles, variables, and Bearer aut
     const h = createPluginHarness();
     await h.sendConfig({
       type: 'saveConfig',
-      config: { port: srv.port, agentProfiles: ['Default', 'Car Control'] },
+      config: { port: srv.port },
     });
 
     const unauth = await h.invokeAction('send_to_agent', { message: 'Warm up the car' });
@@ -296,12 +295,11 @@ test('send_to_agent and trigger_tasker route profiles, variables, and Bearer aut
 
     const agentRes = await h.invokeAction('send_to_agent', {
       message: 'Turn on defroster',
-      chat_id: 'car-control',
+      chat_id: 'default',
     });
     assert.equal(agentRes.ok, true);
     assert.equal(agentRes.text, 'Car climate started at 70F');
-    assert.equal(srv.captured[1].json.profile, 'Car Control');
-    assert.equal(srv.captured[1].json.chatId, 'car-control');
+    assert.equal(srv.captured[1].json.chatId, 'default');
 
     const toolRes = await h.invokeAction('trigger_tasker', {
       event: 'camera_shutter',
@@ -344,7 +342,7 @@ test('error mapping handles NotAllowedError and unreachable Tasker', async () =>
   assert.equal(down.code, 'PLUGIN_UNAVAILABLE');
 });
 
-test('config handler validates endpoints and runs sendTestEvent', async () => {
+test('config handler locks host to 127.0.0.1, validates port/path, and runs sendTestEvent', async () => {
   const srv = await withMockTaskerServer((_req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ text: 'Tasker listener active!' }));
@@ -352,19 +350,34 @@ test('config handler validates endpoints and runs sendTestEvent', async () => {
 
   try {
     const h = createPluginHarness();
-    const badHost = await h.sendConfig({
+    const badPort = await h.sendConfig({
+      type: 'saveConfig',
+      config: { port: 70000 },
+    });
+    assert.equal(badPort.ok, false);
+
+    const badPath = await h.sendConfig({
+      type: 'saveConfig',
+      config: { port: srv.port, path: '/bad path' },
+    });
+    assert.equal(badPath.ok, false);
+
+    // Any supplied host override is ignored; endpoint always targets 127.0.0.1.
+    const saved = await h.sendConfig({
       type: 'saveConfig',
       config: { host: 'example.com', port: srv.port },
     });
-    assert.equal(badHost.ok, false);
+    assert.equal(saved.ok, true);
+    assert.equal(saved.url, `http://127.0.0.1:${srv.port}/tasker-http-bridge`);
 
     const testReply = await h.sendConfig({
       type: 'sendTestEvent',
-      host: '127.0.0.1',
+      host: '192.168.1.99',
       port: srv.port,
       path: '/tasker-http-bridge',
     });
     assert.equal(testReply.ok, true);
+    assert.equal(testReply.url, `http://127.0.0.1:${srv.port}/tasker-http-bridge`);
     assert.equal(testReply.status, 200);
     assert.equal(testReply.replyText, 'Tasker listener active!');
     assert.equal(srv.captured[0].json.messageType, 'test');

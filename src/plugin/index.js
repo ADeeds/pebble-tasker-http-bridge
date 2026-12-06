@@ -3,9 +3,10 @@
 //
 // Tasker HTTP Bridge Index Plugin (ES2020, runs in QuickJS/JSC inside JsPlugin)
 // Sends Index notes, reminders, list items, agent transcripts, and custom triggers
-// to Tasker's local HTTP Request event server over loopback/LAN HTTP.
+// to Tasker's local HTTP Request event server over loopback HTTP (127.0.0.1).
 
 var PLUGIN_VERSION = '0.1.0';
+var TASKER_HOST = '127.0.0.1';
 var CONFIG_KEY = 'tasker_http_bridge_config_v1';
 var LEGACY_CONFIG_KEY = 'pebble_tasker_config_v1';
 var TOKEN_KEY = 'auth_token';
@@ -24,14 +25,11 @@ var ALL_SOURCES = [
 
 var DEFAULT_CONFIG = {
   enabled: true,
-  host: '127.0.0.1',
   port: 1821,
   path: '/tasker-http-bridge',
   enableNotes: true,
   enableReminders: true,
   enableAgent: true,
-  reminderLists: ['Shopping', 'Todo'],
-  agentProfiles: ['Default', 'Home'],
   tested: false,
 };
 
@@ -52,47 +50,7 @@ function normalizePath(raw) {
   return p.charAt(0) === '/' ? p : '/' + p;
 }
 
-function normalizeHost(raw) {
-  var h = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  if (!h) return '127.0.0.1';
-  return h.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
-}
-
-function isPrivateIpv4(host) {
-  var parts = host.split('.');
-  if (parts.length !== 4) return false;
-  var octets = [];
-  for (var i = 0; i < 4; i++) {
-    if (!/^\d+$/.test(parts[i])) return false;
-    var n = Number(parts[i]);
-    if (n < 0 || n > 255) return false;
-    octets.push(n);
-  }
-  if (octets[0] === 10 || octets[0] === 127) return true;
-  if (octets[0] === 192 && octets[1] === 168) return true;
-  if (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) return true;
-  if (octets[0] === 169 && octets[1] === 254) return true;
-  return false;
-}
-
-function isLocalHost(host) {
-  if (!host) return false;
-  if (host === 'localhost' || host === '::1') return true;
-  if (host.endsWith('.localhost') || host.endsWith('.local') ||
-      host.endsWith('.internal') || host.endsWith('.home.arpa')) {
-    return true;
-  }
-  return isPrivateIpv4(host);
-}
-
-function validateEndpoint(hostRaw, portRaw, pathRaw) {
-  var host = normalizeHost(hostRaw);
-  if (!isLocalHost(host)) {
-    return {
-      ok: false,
-      error: 'Host must be localhost, 127.0.0.1, ::1, a private LAN IP, or .local/.internal/.home.arpa.',
-    };
-  }
+function validateEndpoint(portRaw, pathRaw) {
   var port = Number(portRaw);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     return { ok: false, error: 'Port must be an integer between 1 and 65535.' };
@@ -101,67 +59,23 @@ function validateEndpoint(hostRaw, portRaw, pathRaw) {
   if (/\s/.test(path)) {
     return { ok: false, error: 'Path cannot contain whitespace.' };
   }
-  var urlHost = host.indexOf(':') !== -1 ? '[' + host + ']' : host;
   return {
     ok: true,
-    host: host,
+    host: TASKER_HOST,
     port: port,
     path: path,
-    url: 'http://' + urlHost + ':' + port + path,
+    url: 'http://' + TASKER_HOST + ':' + port + path,
   };
-}
-
-function slugify(name) {
-  var slug = String(name || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug || 'item';
-}
-
-function normalizeEntries(input, fallback) {
-  var rawList;
-  if (Array.isArray(input)) {
-    rawList = input;
-  } else if (typeof input === 'string') {
-    rawList = input.split(/\r?\n/);
-  } else {
-    return fallback.slice();
-  }
-  var seenNames = Object.create(null);
-  var seenIds = Object.create(null);
-  var entries = [];
-  for (var i = 0; i < rawList.length; i++) {
-    var name = String(rawList[i] || '').trim();
-    if (!name) continue;
-    var key = name.toLowerCase();
-    if (seenNames[key]) continue;
-    seenNames[key] = true;
-    var baseId = slugify(name);
-    var id = baseId;
-    var suffix = 2;
-    while (seenIds[id]) {
-      id = baseId + '-' + suffix;
-      suffix += 1;
-    }
-    seenIds[id] = true;
-    entries.push({ id: id, name: name });
-  }
-  return entries;
 }
 
 function loadConfig() {
   var cfg = {
     enabled: DEFAULT_CONFIG.enabled,
-    host: DEFAULT_CONFIG.host,
     port: DEFAULT_CONFIG.port,
     path: DEFAULT_CONFIG.path,
     enableNotes: DEFAULT_CONFIG.enableNotes,
     enableReminders: DEFAULT_CONFIG.enableReminders,
     enableAgent: DEFAULT_CONFIG.enableAgent,
-    reminderLists: DEFAULT_CONFIG.reminderLists.slice(),
-    agentProfiles: DEFAULT_CONFIG.agentProfiles.slice(),
     tested: DEFAULT_CONFIG.tested,
   };
   try {
@@ -170,18 +84,11 @@ function loadConfig() {
     var parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return cfg;
     if (typeof parsed.enabled === 'boolean') cfg.enabled = parsed.enabled;
-    if (typeof parsed.host === 'string' && parsed.host.trim()) cfg.host = normalizeHost(parsed.host);
     if (Number.isInteger(Number(parsed.port))) cfg.port = Number(parsed.port);
     if (typeof parsed.path === 'string' && parsed.path.trim()) cfg.path = normalizePath(parsed.path);
     if (typeof parsed.enableNotes === 'boolean') cfg.enableNotes = parsed.enableNotes;
     if (typeof parsed.enableReminders === 'boolean') cfg.enableReminders = parsed.enableReminders;
     if (typeof parsed.enableAgent === 'boolean') cfg.enableAgent = parsed.enableAgent;
-    if (Array.isArray(parsed.reminderLists)) {
-      cfg.reminderLists = normalizeEntries(parsed.reminderLists, []).map(function (e) { return e.name; });
-    }
-    if (Array.isArray(parsed.agentProfiles)) {
-      cfg.agentProfiles = normalizeEntries(parsed.agentProfiles, []).map(function (e) { return e.name; });
-    }
     if (typeof parsed.tested === 'boolean') cfg.tested = parsed.tested;
   } catch (e) {
     console.error('Failed to read Tasker config from localStorage');
@@ -392,37 +299,9 @@ function isCategoryEnabled(cfg, category) {
   return false;
 }
 
-function resolveReminderList(cfg, instanceId) {
-  var entries = normalizeEntries(cfg.reminderLists, []);
-  if (!instanceId) {
-    return { listId: null, list: null };
-  }
-  var needle = String(instanceId).trim();
-  for (var i = 0; i < entries.length; i++) {
-    if (entries[i].id === needle || entries[i].name.toLowerCase() === needle.toLowerCase()) {
-      return { listId: entries[i].id, list: entries[i].name };
-    }
-  }
-  return { listId: needle, list: needle };
-}
-
-function resolveAgentProfile(cfg, chatId) {
-  var entries = normalizeEntries(cfg.agentProfiles, []);
-  if (chatId === undefined || chatId === null || !String(chatId).trim()) {
-    return { chatId: null, profile: entries.length > 0 ? entries[0].name : null };
-  }
-  var needle = String(chatId).trim();
-  for (var i = 0; i < entries.length; i++) {
-    if (entries[i].id === needle || entries[i].name.toLowerCase() === needle.toLowerCase()) {
-      return { chatId: entries[i].id, profile: entries[i].name };
-    }
-  }
-  return { chatId: needle, profile: needle };
-}
-
 Pebble.registerSourceHandler(async function (request, respond) {
   var cfg = loadConfig();
-  var endpoint = validateEndpoint(cfg.host, cfg.port, cfg.path);
+  var endpoint = validateEndpoint(cfg.port, cfg.path);
 
   if (request.item === 'configured' &&
       (request.category === 'notes' || request.category === 'reminders' || request.category === 'agent')) {
@@ -444,7 +323,9 @@ Pebble.registerSourceHandler(async function (request, respond) {
     return;
   }
 
-  if (request.category === 'notes' && request.item === 'destination') {
+  if ((request.category === 'notes' && request.item === 'destination') ||
+      (request.category === 'reminders' && request.item === 'list') ||
+      (request.category === 'agent' && request.item === 'chats')) {
     respond.data({
       validUntilMs: Date.now() + LIST_VALID_MS,
       instances: [{
@@ -455,41 +336,13 @@ Pebble.registerSourceHandler(async function (request, respond) {
     return;
   }
 
-  if (request.category === 'reminders' && request.item === 'list') {
-    var lists = normalizeEntries(cfg.reminderLists, []);
-    respond.data({
-      validUntilMs: Date.now() + LIST_VALID_MS,
-      instances: lists.map(function (entry) {
-        return {
-          instanceId: entry.id,
-          properties: { name: shortText(entry.name) },
-        };
-      }),
-    });
-    return;
-  }
-
-  if (request.category === 'agent' && request.item === 'chats') {
-    var profiles = normalizeEntries(cfg.agentProfiles, []);
-    respond.data({
-      validUntilMs: Date.now() + LIST_VALID_MS,
-      instances: profiles.map(function (entry) {
-        return {
-          instanceId: entry.id,
-          properties: { name: shortText(entry.name) },
-        };
-      }),
-    });
-    return;
-  }
-
   console.error('Unsupported source requested: ' + request.category + '/' + request.item);
   respond.error('INVALID_REQUEST', 'Unsupported source: ' + request.category + '/' + request.item);
 });
 
 Pebble.registerActionHandler(async function (request, respond) {
   var cfg = loadConfig();
-  var endpoint = validateEndpoint(cfg.host, cfg.port, cfg.path);
+  var endpoint = validateEndpoint(cfg.port, cfg.path);
   if (!endpoint.ok) {
     respond.error('INVALID_REQUEST', endpoint.error);
     return;
@@ -562,7 +415,6 @@ Pebble.registerActionHandler(async function (request, respond) {
       notifyBeforeMs = Math.floor(args.notify_before_ms);
       notifyBeforeSeconds = Math.floor(notifyBeforeMs / 1000);
     }
-    var listInfo = resolveReminderList(cfg, args.instanceId);
     var reminderFields = {
       title: title,
       dueIso: dueIso,
@@ -571,8 +423,7 @@ Pebble.registerActionHandler(async function (request, respond) {
       timezone: typeof args.timezone === 'string' && args.timezone.trim() ? args.timezone.trim() : safeTimeZone(),
       notifyBeforeMs: notifyBeforeMs,
       notify_before_seconds: notifyBeforeSeconds,
-      listId: listInfo.listId,
-      list: listInfo.list,
+      destinationId: typeof args.instanceId === 'string' && args.instanceId.trim() ? args.instanceId.trim() : 'default',
     };
     if (args.location && typeof args.location === 'object') {
       reminderFields.location = args.location;
@@ -596,7 +447,6 @@ Pebble.registerActionHandler(async function (request, respond) {
       respond.error('INVALID_ARGS', 'message must be a non-empty string.');
       return;
     }
-    var profileInfo = resolveAgentProfile(cfg, args.chat_id);
     envelope = buildEnvelope({
       action: 'send_to_agent',
       messageType: 'agent',
@@ -604,12 +454,11 @@ Pebble.registerActionHandler(async function (request, respond) {
       textOrigin: 'agent_or_verbatim',
       fields: {
         message: message,
-        chatId: profileInfo.chatId,
-        profile: profileInfo.profile,
+        chatId: typeof args.chat_id === 'string' && args.chat_id.trim() ? args.chat_id.trim() : 'default',
       },
       rawArgs: args,
     });
-    defaultReply = profileInfo.profile ? 'Sent to Tasker (' + profileInfo.profile + ').' : 'Sent to Tasker.';
+    defaultReply = 'Sent to Tasker.';
   } else if (action === 'trigger_tasker') {
     if (!cfg.enabled) {
       respond.error('PLUGIN_UNAVAILABLE', 'Tasker plugin is disabled in settings.');
@@ -662,7 +511,7 @@ Pebble.registerActionHandler(async function (request, respond) {
 
 async function buildConfigState() {
   var cfg = loadConfig();
-  var endpoint = validateEndpoint(cfg.host, cfg.port, cfg.path);
+  var endpoint = validateEndpoint(cfg.port, cfg.path);
   var hasToken = Boolean(await getToken());
   var perm = await queryLocalNetworkPermission();
   return {
@@ -691,28 +540,20 @@ Pebble.registerConfigHandler(async function (message, respond) {
     if (type === 'saveConfig') {
       var incoming = message.config && typeof message.config === 'object' ? message.config : {};
       var current = loadConfig();
-      var nextHost = incoming.host !== undefined ? incoming.host : current.host;
       var nextPort = incoming.port !== undefined ? incoming.port : current.port;
       var nextPath = incoming.path !== undefined ? incoming.path : current.path;
-      var endpoint = validateEndpoint(nextHost, nextPort, nextPath);
+      var endpoint = validateEndpoint(nextPort, nextPath);
       if (!endpoint.ok) {
         respond({ ok: false, error: endpoint.error });
         return;
       }
       var nextCfg = {
         enabled: typeof incoming.enabled === 'boolean' ? incoming.enabled : current.enabled,
-        host: endpoint.host,
         port: endpoint.port,
         path: endpoint.path,
         enableNotes: typeof incoming.enableNotes === 'boolean' ? incoming.enableNotes : current.enableNotes,
         enableReminders: typeof incoming.enableReminders === 'boolean' ? incoming.enableReminders : current.enableReminders,
         enableAgent: typeof incoming.enableAgent === 'boolean' ? incoming.enableAgent : current.enableAgent,
-        reminderLists: incoming.reminderLists !== undefined
-          ? normalizeEntries(incoming.reminderLists, []).map(function (e) { return e.name; })
-          : current.reminderLists,
-        agentProfiles: incoming.agentProfiles !== undefined
-          ? normalizeEntries(incoming.agentProfiles, []).map(function (e) { return e.name; })
-          : current.agentProfiles,
         tested: current.tested,
       };
       saveConfig(nextCfg);
@@ -743,7 +584,6 @@ Pebble.registerConfigHandler(async function (message, respond) {
     if (type === 'sendTestEvent') {
       var cfg = loadConfig();
       var testEndpoint = validateEndpoint(
-        message.host !== undefined ? message.host : cfg.host,
         message.port !== undefined ? message.port : cfg.port,
         message.path !== undefined ? message.path : cfg.path
       );

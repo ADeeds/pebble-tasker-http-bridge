@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build plugin PBW
+        run: npm run build
+
+      - name: Render store icons
+        run: |
+          sudo apt-get update && sudo apt-get install -y librsvg2-bin
+          npm run build:icons
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tasker-http-bridge-pbw
+          path: |
+            build/tasker-http-bridge.pbw
+            build/icon-small.png
+            build/icon-large.png
