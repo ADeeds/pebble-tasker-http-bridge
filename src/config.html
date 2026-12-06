@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tasker for Pebble Index</title>
+  <title>Tasker HTTP Bridge</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -129,18 +129,18 @@
   </style>
 </head>
 <body>
-  <h1>Tasker for Index</h1>
+  <h1>Tasker HTTP Bridge</h1>
   <p class="hint">Sends Index notes, reminders, lists, and voice transcripts to Tasker over local HTTP on your phone.</p>
 
   <div style="margin-top: 10px;">
     <span id="permPill" class="pill">Permission: checking…</span>
-    <span id="urlPill" class="pill">http://127.0.0.1:1821/pebble-tasker</span>
+    <span id="urlPill" class="pill">http://127.0.0.1:1821/tasker-http-bridge</span>
   </div>
 
   <div class="card">
     <div class="check">
       <input id="enabled" type="checkbox" checked>
-      <label for="enabled"><strong>Enable Tasker plugin</strong></label>
+      <label for="enabled"><strong>Enable Tasker HTTP Bridge</strong></label>
     </div>
 
     <div class="row">
@@ -155,7 +155,7 @@
     </div>
 
     <label class="field" for="path">Endpoint Path</label>
-    <input id="path" type="text" value="/pebble-tasker" placeholder="/pebble-tasker">
+    <input id="path" type="text" value="/tasker-http-bridge" placeholder="/tasker-http-bridge">
 
     <label class="field" for="token">Optional Bearer Secret (stored encrypted)</label>
     <input id="token" type="password" placeholder="Leave blank if unused">
@@ -257,7 +257,7 @@
       enabledEl.checked = Boolean(c.enabled);
       hostEl.value = c.host || '127.0.0.1';
       portEl.value = c.port || 1821;
-      pathEl.value = c.path || '/pebble-tasker';
+      pathEl.value = c.path || '/tasker-http-bridge';
       enableNotesEl.checked = Boolean(c.enableNotes);
       enableRemindersEl.checked = Boolean(c.enableReminders);
       enableAgentEl.checked = Boolean(c.enableAgent);

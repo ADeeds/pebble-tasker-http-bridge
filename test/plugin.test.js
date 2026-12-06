@@ -199,12 +199,12 @@ test('create_note sends verbatim text and complete metadata over local HTTP', as
     assert.equal(srv.captured.length, 1);
 
     const req = srv.captured[0];
-    assert.equal(req.url, '/pebble-tasker');
-    assert.equal(req.headers['x-pebble-plugin'], 'pebble-tasker');
+    assert.equal(req.url, '/tasker-http-bridge');
+    assert.equal(req.headers['x-pebble-plugin'], 'tasker-http-bridge');
     assert.equal(req.headers['x-pebble-action'], 'create_note');
 
     const body = req.json;
-    assert.equal(body.source, 'pebble-tasker-plugin');
+    assert.equal(body.source, 'tasker-http-bridge');
     assert.equal(body.action, 'create_note');
     assert.equal(body.messageType, 'note');
     assert.equal(body.text, 'Remember to check tire pressure tomorrow morning');
@@ -362,7 +362,7 @@ test('config handler validates endpoints and runs sendTestEvent', async () => {
       type: 'sendTestEvent',
       host: '127.0.0.1',
       port: srv.port,
-      path: '/pebble-tasker',
+      path: '/tasker-http-bridge',
     });
     assert.equal(testReply.ok, true);
     assert.equal(testReply.status, 200);
@@ -376,11 +376,11 @@ test('config handler validates endpoints and runs sendTestEvent', async () => {
 
 test('tasker router normalizes both plugin events and Switchboard click/double-click/triple-click events', () => {
   const noteVars = routePebbleHttpEvent({
-    path: '/pebble-tasker',
-    headers: { 'X-Pebble-Plugin': 'pebble-tasker', Authorization: 'Bearer tok123' },
+    path: '/tasker-http-bridge',
+    headers: { 'X-Pebble-Plugin': 'tasker-http-bridge', Authorization: 'Bearer tok123' },
     expectedToken: 'tok123',
     body: JSON.stringify({
-      source: 'pebble-tasker-plugin',
+      source: 'tasker-http-bridge',
       action: 'create_note',
       messageType: 'note',
       text: 'Buy coffee beans',
@@ -423,18 +423,18 @@ test('tasker router normalizes both plugin events and Switchboard click/double-c
   assert.equal(holdVars.pebble_text, 'Start preconditioning the IONIQ 5');
 
   const badAuth = routePebbleHttpEvent({
-    path: '/pebble-tasker',
+    path: '/tasker-http-bridge',
     headers: { Authorization: 'Bearer wrong' },
     expectedToken: 'tok123',
-    body: JSON.stringify({ source: 'pebble-tasker-plugin', messageType: 'note', text: 'x' }),
+    body: JSON.stringify({ source: 'tasker-http-bridge', messageType: 'note', text: 'x' }),
   });
   assert.equal(badAuth.pebble_authorized, 'false');
 });
 
 test('pack-plugin-pbw.py builds a valid manifestVersion 2 plugin-only .pbw', () => {
   execFileSync('python3', ['scripts/pack-plugin-pbw.py', '.'], { cwd: ROOT, stdio: 'pipe' });
-  const pbwPath = path.join(ROOT, 'build/pebble-tasker.pbw');
-  assert.ok(fs.existsSync(pbwPath), 'build/pebble-tasker.pbw should exist');
+  const pbwPath = path.join(ROOT, 'build/tasker-http-bridge.pbw');
+  assert.ok(fs.existsSync(pbwPath), 'build/tasker-http-bridge.pbw should exist');
 
   const listOut = execFileSync('unzip', ['-Z1', pbwPath], { encoding: 'utf8' }).trim().split('\n');
   assert.ok(listOut.includes('appinfo.json'));
@@ -444,7 +444,7 @@ test('pack-plugin-pbw.py builds a valid manifestVersion 2 plugin-only .pbw', () 
   const appinfo = JSON.parse(execFileSync('unzip', ['-p', pbwPath, 'appinfo.json'], { encoding: 'utf8' }));
   assert.equal(appinfo.manifestVersion, 2);
   assert.equal(appinfo.projectType, 'plugin');
-  assert.equal(appinfo.displayName, 'Tasker');
+  assert.equal(appinfo.displayName, 'Tasker HTTP Bridge');
   assert.equal(appinfo.usesPermissions[0].name, 'LocalNetwork');
   assert.equal(appinfo.plugin.sources.length, 6);
   assert.equal(appinfo.plugin.actions.length, 4);

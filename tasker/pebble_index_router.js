@@ -1,6 +1,6 @@
 // Tasker JavaScriptlet router for Pebble Index events.
 // Normalizes both:
-//   1) Plugin requests (POST http://127.0.0.1:1821/pebble-tasker)
+//   1) Plugin requests (POST http://127.0.0.1:1821/tasker-http-bridge)
 //   2) Button Switchboard gesture webhooks (POST http://127.0.0.1:1821/index-gesture)
 // into uniform %pebble_* Tasker local variables.
 
@@ -53,7 +53,9 @@ function routePebbleHttpEvent(input) {
   }
 
   var triggerHeader = headers['x-index-trigger'] || '';
-  var isPlugin = data.source === 'pebble-tasker-plugin' || Boolean(headers['x-pebble-plugin']);
+  var isPlugin = data.source === 'tasker-http-bridge' ||
+    data.source === 'pebble-tasker-plugin' ||
+    Boolean(headers['x-pebble-plugin']);
 
   var out = {
     pebble_type: 'unknown',

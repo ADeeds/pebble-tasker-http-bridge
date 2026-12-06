@@ -1,6 +1,6 @@
-# Pebble Tasker (Index Plugin)
+# Tasker HTTP Bridge (Index Plugin)
 
-An Index-only Pebble 2.0 plugin (`.pbw`) that routes Pebble Index notes, reminders, list items, direct Hold-to-Talk transcripts, and custom agent triggers to **Tasker** on Android over local loopback HTTP (`http://127.0.0.1:1821/pebble-tasker`) — with zero cloud dependencies and full support for background execution while the phone is locked.
+An Index-only Pebble 2.0 plugin (`.pbw`) that routes Pebble Index notes, reminders, list items, direct Hold-to-Talk transcripts, and custom agent triggers to **Tasker** on Android over local loopback HTTP (`http://127.0.0.1:1821/tasker-http-bridge`) — with zero cloud dependencies and full support for background execution while the phone is locked.
 
 ## How It Works
 
@@ -13,9 +13,9 @@ An Index-only Pebble 2.0 plugin (`.pbw`) that routes Pebble Index notes, reminde
 
 ## JSON Metadata Reference
 
-Every plugin POST to `/pebble-tasker` includes:
-- Headers: `Content-Type: application/json`, `X-Pebble-Plugin: pebble-tasker`, `X-Pebble-Action: <action>`, and optional `Authorization: Bearer <token>`.
-- Common body fields: `source` (`"pebble-tasker-plugin"`), `pluginVersion`, `deliveryId`, `action`, `messageType` (`"note" | "reminder" | "agent" | "task" | "test"`), `text`, `textOrigin`, `timestamp` (filename-safe ISO with dashes), `timestampIso`, `timestampMs`, `deviceTimezone`, `rawArgs`.
+Every plugin POST to `/tasker-http-bridge` includes:
+- Headers: `Content-Type: application/json`, `X-Pebble-Plugin: tasker-http-bridge`, `X-Pebble-Action: <action>`, and optional `Authorization: Bearer <token>`.
+- Common body fields: `source` (`"tasker-http-bridge"`), `pluginVersion`, `deliveryId`, `action`, `messageType` (`"note" | "reminder" | "agent" | "task" | "test"`), `text`, `textOrigin`, `timestamp` (filename-safe ISO with dashes), `timestampIso`, `timestampMs`, `deviceTimezone`, `rawArgs`.
 - Action-specific fields:
   - `create_note`: `destinationId`, `location?`
   - `create_reminder`: `title`, `dueIso`, `deadline`, `dueEpochMs`, `timezone`, `notifyBeforeMs`, `notify_before_seconds`, `listId`, `list`, `location?`
@@ -43,26 +43,26 @@ Every plugin POST to `/pebble-tasker` includes:
 # Run unit + local HTTP integration + PBW packaging tests
 npm test
 
-# Build build/pebble-tasker.pbw (manifestVersion 2 plugin-only archive)
+# Build build/tasker-http-bridge.pbw (manifestVersion 2 plugin-only archive)
 npm run build
 ```
 
 ## Sideloading & Debugging on Android
 
-1. Push `build/pebble-tasker.pbw` to your phone:
+1. Push `build/tasker-http-bridge.pbw` to your phone:
    ```bash
-   adb push build/pebble-tasker.pbw /sdcard/Download/pebble-tasker.pbw
+   adb push build/tasker-http-bridge.pbw /sdcard/Download/tasker-http-bridge.pbw
    ```
-2. Open `pebble-tasker.pbw` from the Android Files app (or share it to the Pebble app) to install it into **Apps → Plugins**.
-3. Open **Apps → Plugins → Tasker → Settings**, tap **Send Test Event to Tasker**, and approve the **Local Network** permission prompt.
+2. Open `tasker-http-bridge.pbw` from the Android Files app (or share it to the Pebble app) to install it into **Apps → Plugins**.
+3. Open **Apps → Plugins → Tasker HTTP Bridge → Settings**, tap **Send Test Event to Tasker**, and approve the **Local Network** permission prompt.
 4. Tail plugin logs live over `adb`:
    ```bash
-   adb logcat -s JsPlugin-Tasker:*
+   adb logcat -s "JsPlugin-Tasker HTTP Bridge:*"
    ```
 
 ## Publishing to the Pebble App Store
 
 ```bash
 pebble login
-pebble publish build/pebble-tasker.pbw
+pebble publish build/tasker-http-bridge.pbw
 ```

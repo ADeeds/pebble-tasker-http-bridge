@@ -1,5 +1,5 @@
 {
-  "name": "pebble-tasker",
+  "name": "tasker-http-bridge",
   "version": "0.1.0",
   "author": "ADeeds",
   "private": true,
@@ -8,7 +8,7 @@
     "build": "python3 scripts/pack-plugin-pbw.py ."
   },
   "pebble": {
-    "displayName": "Tasker",
+    "displayName": "Tasker HTTP Bridge",
     "uuid": "73dc80af-9cf4-47af-957a-0b87de3e93c2",
     "sdkVersion": "3",
     "projectType": "plugin",

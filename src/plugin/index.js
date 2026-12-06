@@ -1,9 +1,10 @@
-// Pebble Tasker Index Plugin (ES2020, runs in QuickJS/JSC inside JsPlugin)
+// Tasker HTTP Bridge Index Plugin (ES2020, runs in QuickJS/JSC inside JsPlugin)
 // Sends Index notes, reminders, list items, agent transcripts, and custom triggers
 // to Tasker's local HTTP Request event server over loopback/LAN HTTP.
 
 var PLUGIN_VERSION = '0.1.0';
-var CONFIG_KEY = 'pebble_tasker_config_v1';
+var CONFIG_KEY = 'tasker_http_bridge_config_v1';
+var LEGACY_CONFIG_KEY = 'pebble_tasker_config_v1';
 var TOKEN_KEY = 'auth_token';
 var SOURCE_VALID_MS = 60 * 1000;
 var LIST_VALID_MS = 5 * 60 * 1000;
@@ -22,7 +23,7 @@ var DEFAULT_CONFIG = {
   enabled: true,
   host: '127.0.0.1',
   port: 1821,
-  path: '/pebble-tasker',
+  path: '/tasker-http-bridge',
   enableNotes: true,
   enableReminders: true,
   enableAgent: true,
@@ -44,7 +45,7 @@ function booleanShape(value, label) {
 
 function normalizePath(raw) {
   var p = typeof raw === 'string' ? raw.trim() : '';
-  if (!p) return '/pebble-tasker';
+  if (!p) return '/tasker-http-bridge';
   return p.charAt(0) === '/' ? p : '/' + p;
 }
 
@@ -161,7 +162,7 @@ function loadConfig() {
     tested: DEFAULT_CONFIG.tested,
   };
   try {
-    var raw = localStorage.getItem(CONFIG_KEY);
+    var raw = localStorage.getItem(CONFIG_KEY) || localStorage.getItem(LEGACY_CONFIG_KEY);
     if (!raw) return cfg;
     var parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return cfg;
@@ -257,7 +258,7 @@ function buildEnvelope(opts) {
   var timestamp = timestampIso.replace(/:/g, '-');
   var timestampMs = now.getTime();
   var envelope = {
-    source: 'pebble-tasker-plugin',
+    source: 'tasker-http-bridge',
     pluginVersion: PLUGIN_VERSION,
     deliveryId: timestampMs + '-' + randomHex(8),
     action: opts.action,
@@ -311,7 +312,7 @@ function parseTaskerReply(rawText, defaultText) {
 async function postToTasker(endpoint, envelope, defaultReplyText) {
   var headers = {
     'Content-Type': 'application/json',
-    'X-Pebble-Plugin': 'pebble-tasker',
+    'X-Pebble-Plugin': 'tasker-http-bridge',
     'X-Pebble-Action': envelope.action,
   };
   var token = await getToken();
@@ -432,7 +433,7 @@ Pebble.registerSourceHandler(async function (request, respond) {
       instances: [{
         instanceId: 'tasker-' + request.category,
         properties: {
-          name: shortText('Tasker'),
+          name: shortText('Tasker HTTP Bridge'),
           configured: booleanShape(configured, label),
         },
       }],
@@ -445,7 +446,7 @@ Pebble.registerSourceHandler(async function (request, respond) {
       validUntilMs: Date.now() + LIST_VALID_MS,
       instances: [{
         instanceId: 'default',
-        properties: { name: shortText('Tasker') },
+        properties: { name: shortText('Tasker HTTP Bridge') },
       }],
     });
     return;
@@ -750,7 +751,7 @@ Pebble.registerConfigHandler(async function (message, respond) {
       var testEnvelope = buildEnvelope({
         action: 'test',
         messageType: 'test',
-        text: 'Pebble Tasker test event',
+        text: 'Tasker HTTP Bridge test event',
         textOrigin: 'config_test',
         fields: { test: true },
         rawArgs: { test: true },
