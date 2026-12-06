@@ -13,14 +13,144 @@ An Index-only Pebble 2.0 plugin (`.pbw`) that routes Pebble Index notes, reminde
 
 ## JSON Metadata Reference
 
-Every plugin POST to `/tasker-http-bridge` includes:
-- Headers: `Content-Type: application/json`, `X-Pebble-Plugin: tasker-http-bridge`, `X-Pebble-Action: <action>`, and optional `Authorization: Bearer <token>`.
-- Common body fields: `source` (`"tasker-http-bridge"`), `pluginVersion`, `deliveryId`, `action`, `messageType` (`"note" | "reminder" | "agent" | "task" | "test"`), `text`, `textOrigin`, `timestamp` (filename-safe ISO with dashes), `timestampIso`, `timestampMs`, `deviceTimezone`, `rawArgs`.
-- Action-specific fields:
-  - `create_note`: `destinationId`, `location?`
-  - `create_reminder`: `title`, `dueIso`, `deadline`, `dueEpochMs`, `timezone`, `notifyBeforeMs`, `notify_before_seconds`, `listId`, `list`, `location?`
-  - `send_to_agent`: `message`, `chatId`, `profile`
-  - `trigger_tasker`: `event`, `originalUtterance`, `variables`
+### HTTP Headers (`POST /tasker-http-bridge`)
+
+| Header | Value | Notes |
+| :--- | :--- | :--- |
+| `Content-Type` | `application/json` | Always JSON |
+| `X-Pebble-Plugin` | `tasker-http-bridge` | Identifies the plugin |
+| `X-Pebble-Action` | `create_note` \| `create_reminder` \| `send_to_agent` \| `trigger_tasker` \| `test` | Exact Pebble action invoked |
+| `Authorization` | `Bearer <token>` | Optional; sent only when a Bearer secret is saved in plugin settings |
+
+### Common Envelope Fields
+
+Every plugin POST includes these top-level JSON fields:
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `source` | `string` | Always `"tasker-http-bridge"` |
+| `pluginVersion` | `string` | Plugin version from `package.json` (e.g., `"0.1.0"`) |
+| `deliveryId` | `string` | Unique per-request ID (`<epochMs>-<8-hex-chars>`) |
+| `action` | `string` | `"create_note"`, `"create_reminder"`, `"send_to_agent"`, `"trigger_tasker"`, or `"test"` |
+| `messageType` | `string` | Short category label: `"note"`, `"reminder"`, `"agent"`, `"task"`, or `"test"` |
+| `text` | `string` | Normalized primary text across all actions (`text`, `title`, `message`, or `event`) |
+| `textOrigin` | `string` | Provenance of `text`: `"verbatim_transcript"` (`create_note`), `"parsed_title"` (`create_reminder`), `"agent_or_verbatim"` (`send_to_agent`), `"llm_tool"` (`trigger_tasker`), or `"config_test"` (`test`) |
+| `timestamp` | `string` | Filename-safe UTC ISO-8601 (`YYYY-MM-DDTHH-MM-SS.sssZ`, colons replaced with `-`) |
+| `timestampIso` | `string` | Standard UTC RFC3339 (`YYYY-MM-DDTHH:MM:SS.sssZ`) |
+| `timestampMs` | `number` | Epoch milliseconds |
+| `deviceTimezone` | `string` | Phone IANA timezone (e.g., `"America/Los_Angeles"`, or `"UTC"` fallback) |
+| `rawArgs` | `object` | Exact unmodified `request.args` received from the Pebble host |
+
+### Action-Specific Fields
+
+- **`create_note`** (Index Notes destination — receives raw spoken transcript):
+  | Field | Type | Description |
+  | :--- | :--- | :--- |
+  | `destinationId` | `string` | Resolved from `args.instanceId` against the `notes/destination` source; defaults to `"default"` since the plugin exposes a single note destination |
+  | `location` | `object?` | Optional `{ latitude, longitude, label? }` if supplied by an MCP caller |
+
+- **`create_reminder`** (Index Reminders & Lists destination):
+  | Field | Type | Description |
+  | :--- | :--- | :--- |
+  | `title` | `string` | Cleaned reminder or list item title |
+  | `dueIso` | `string \| null` | RFC3339 due time with local offset from Index (e.g., `"2026-12-06T14:30:00-08:00"`), or `null` |
+  | `deadline` | `string \| null` | UTC ISO-8601 equivalent of `dueIso`, or `null` |
+  | `dueEpochMs` | `number \| null` | Epoch milliseconds of `dueIso`, or `null` |
+  | `timezone` | `string` | IANA timezone from `args.timezone`, falling back to `deviceTimezone` |
+  | `notifyBeforeMs` | `number \| null` | Early-notification lead time in ms (only when `dueIso` is present), or `null` |
+  | `notify_before_seconds` | `number \| null` | Whole-second lead time (`Math.floor(notifyBeforeMs / 1000)`), or `null` |
+  | `listId` | `string \| null` | Matched list `instanceId` (or raw `args.instanceId`), or `null` |
+  | `list` | `string \| null` | Human-readable list name from settings, or `null` |
+  | `location` | `object?` | Optional `{ latitude, longitude, label? }` if supplied by an MCP caller |
+
+- **`send_to_agent`** (Hold & Talk / Double-click & hold direct route or `"Tell Tasker ..."`):
+  | Field | Type | Description |
+  | :--- | :--- | :--- |
+  | `message` | `string` | Verbatim transcript (direct Hold route) or LLM-extracted message |
+  | `chatId` | `string \| null` | Matched profile `instanceId` from `agent/chats`, or `null` |
+  | `profile` | `string \| null` | Human-readable profile name from settings (defaults to first configured profile) |
+
+- **`trigger_tasker`** (Custom MCP tool for Index Agent):
+  | Field | Type | Description |
+  | :--- | :--- | :--- |
+  | `event` | `string` | Short Tasker event/task identifier (e.g., `"camera_shutter"`) |
+  | `originalUtterance` | `string \| null` | Original spoken phrasing when supplied by the LLM, or `null` |
+  | `variables` | `object \| null` | Optional key/value map extracted by the LLM, or `null` |
+
+- **`test`** (Settings page **"Send Test Event to Tasker"** button):
+  | Field | Type | Description |
+  | :--- | :--- | :--- |
+  | `test` | `boolean` | Always `true` |
+
+### Button Switchboard (`/index-gesture`) Payload
+
+When you point Index **Button Switchboard** gestures to `http://127.0.0.1:1821/index-gesture`, the Pebble app sends:
+
+| Field / Header | Type | Description |
+| :--- | :--- | :--- |
+| `X-Index-Trigger` *(header)* | `string` | `"click"`, `"double-click"`, `"triple-click"`, `"single-click-hold"`, `"double-click-hold"`, or `"test-event"` |
+| `event` | `string` | `"button"` on click gestures |
+| `gesture` | `string` | Same gesture string as `X-Index-Trigger` (on click events) |
+| `clicks` | `number` | Click count (`1`, `2`, or `3`) |
+| `pressedAt` | `number` | Epoch ms when click occurred |
+| `payload` | `any?` | Optional custom JSON/string configured in Switchboard |
+| `transcription` | `string?` | Verbatim speech transcript (on Hold recording webhooks) |
+| `recordedAt` | `number?` | Epoch ms when recording was made (on Hold recording webhooks) |
+| `client` | `string` | `"ring"` |
+
+### Example Payloads
+
+**`create_note`:**
+```json
+{
+  "source": "tasker-http-bridge",
+  "pluginVersion": "0.1.0",
+  "deliveryId": "1796588807913-57df4565",
+  "action": "create_note",
+  "messageType": "note",
+  "text": "This is a test.",
+  "textOrigin": "verbatim_transcript",
+  "timestamp": "2026-12-06T20-26-47.913Z",
+  "timestampIso": "2026-12-06T20:26:47.913Z",
+  "timestampMs": 1796588807913,
+  "deviceTimezone": "America/Los_Angeles",
+  "destinationId": "default",
+  "rawArgs": { "text": "This is a test." }
+}
+```
+
+**`create_reminder`:**
+```json
+{
+  "source": "tasker-http-bridge",
+  "pluginVersion": "0.1.0",
+  "deliveryId": "1796589100000-a1b2c3d4",
+  "action": "create_reminder",
+  "messageType": "reminder",
+  "text": "Buy oat milk",
+  "textOrigin": "parsed_title",
+  "timestamp": "2026-12-06T20-31-40.000Z",
+  "timestampIso": "2026-12-06T20:31:40.000Z",
+  "timestampMs": 1796589100000,
+  "deviceTimezone": "America/Los_Angeles",
+  "title": "Buy oat milk",
+  "dueIso": "2026-12-06T14:30:00-08:00",
+  "deadline": "2026-12-06T22:30:00.000Z",
+  "dueEpochMs": 1796596200000,
+  "timezone": "America/Los_Angeles",
+  "notifyBeforeMs": 900000,
+  "notify_before_seconds": 900,
+  "listId": "shopping",
+  "list": "Shopping",
+  "rawArgs": {
+    "title": "Buy oat milk",
+    "due_iso": "2026-12-06T14:30:00-08:00",
+    "timezone": "America/Los_Angeles",
+    "notify_before_ms": 900000,
+    "instanceId": "shopping"
+  }
+}
+```
 
 ## Tasker Setup
 
