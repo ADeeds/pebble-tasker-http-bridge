@@ -1,3 +1,6 @@
+// Copyright 2026 ADeeds
+// SPDX-License-Identifier: Apache-2.0
+//
 // Tasker HTTP Bridge Index Plugin (ES2020, runs in QuickJS/JSC inside JsPlugin)
 // Sends Index notes, reminders, list items, agent transcripts, and custom triggers
 // to Tasker's local HTTP Request event server over loopback/LAN HTTP.

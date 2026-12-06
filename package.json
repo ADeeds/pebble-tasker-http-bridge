@@ -2,6 +2,7 @@
   "name": "tasker-http-bridge",
   "version": "0.1.0",
   "author": "ADeeds",
+  "license": "Apache-2.0",
   "private": true,
   "scripts": {
     "test": "node --test test/*.test.js",

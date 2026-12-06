@@ -210,3 +210,7 @@ npm run build
 pebble login
 pebble publish build/tasker-http-bridge.pbw
 ```
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).

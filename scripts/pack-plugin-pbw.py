@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 ADeeds
+# SPDX-License-Identifier: Apache-2.0
 """Package and validate a plugin-only Pebble project into a manifestVersion 2 .pbw."""
 
 import json

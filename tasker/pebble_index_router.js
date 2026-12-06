@@ -1,3 +1,6 @@
+// Copyright 2026 ADeeds
+// SPDX-License-Identifier: Apache-2.0
+//
 // Tasker JavaScriptlet router for Pebble Index events.
 // Normalizes both:
 //   1) Plugin requests (POST http://127.0.0.1:1821/tasker-http-bridge)
