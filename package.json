@@ -1,0 +1,308 @@
+{
+  "name": "pebble-tasker",
+  "version": "0.1.0",
+  "author": "ADeeds",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "python3 scripts/pack-plugin-pbw.py ."
+  },
+  "pebble": {
+    "displayName": "Tasker",
+    "uuid": "73dc80af-9cf4-47af-957a-0b87de3e93c2",
+    "sdkVersion": "3",
+    "projectType": "plugin",
+    "configPage": "src/config.html",
+    "usesPermissions": [
+      {
+        "name": "LocalNetwork",
+        "reason": "To send Index events to Tasker on your phone",
+        "required": true
+      }
+    ],
+    "plugin": {
+      "description": "Send Pebble Index notes, reminders, list items, direct voice transcripts, and custom agent triggers to Tasker on your phone over local HTTP.",
+      "script": "src/plugin/index.js",
+      "sources": [
+        {
+          "category": "notes",
+          "items": [
+            "configured"
+          ],
+          "properties": {
+            "name": [
+              "shortText"
+            ],
+            "configured": [
+              "boolean",
+              "shortText"
+            ]
+          },
+          "supportsMultiple": false,
+          "callerPermissions": [],
+          "suggestedRefreshIntervalSec": 60
+        },
+        {
+          "category": "notes",
+          "items": [
+            "destination"
+          ],
+          "properties": {
+            "name": [
+              "shortText"
+            ]
+          },
+          "supportsMultiple": false,
+          "callerPermissions": [],
+          "suggestedRefreshIntervalSec": 300
+        },
+        {
+          "category": "reminders",
+          "items": [
+            "configured"
+          ],
+          "properties": {
+            "name": [
+              "shortText"
+            ],
+            "configured": [
+              "boolean",
+              "shortText"
+            ]
+          },
+          "supportsMultiple": false,
+          "callerPermissions": [],
+          "suggestedRefreshIntervalSec": 60
+        },
+        {
+          "category": "reminders",
+          "items": [
+            "list"
+          ],
+          "properties": {
+            "name": [
+              "shortText"
+            ]
+          },
+          "supportsMultiple": true,
+          "callerPermissions": [],
+          "suggestedRefreshIntervalSec": 300
+        },
+        {
+          "category": "agent",
+          "items": [
+            "configured"
+          ],
+          "properties": {
+            "name": [
+              "shortText"
+            ],
+            "configured": [
+              "boolean",
+              "shortText"
+            ]
+          },
+          "supportsMultiple": false,
+          "callerPermissions": [],
+          "suggestedRefreshIntervalSec": 60
+        },
+        {
+          "category": "agent",
+          "items": [
+            "chats"
+          ],
+          "properties": {
+            "name": [
+              "shortText"
+            ]
+          },
+          "supportsMultiple": true,
+          "callerPermissions": [],
+          "suggestedRefreshIntervalSec": 300
+        }
+      ],
+      "actions": [
+        {
+          "name": "create_note",
+          "description": "Send a note or verbatim voice transcript to Tasker.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The complete note text."
+              },
+              "instanceId": {
+                "type": "string",
+                "description": "Optional destination id from the notes/destination source."
+              },
+              "location": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "targets": [
+            "notes/destination"
+          ],
+          "destructive": false,
+          "requiresConfirmation": false,
+          "callerPermissions": []
+        },
+        {
+          "name": "create_reminder",
+          "description": "Send a reminder or list item to Tasker, with optional due time and named list.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Reminder or list item title."
+              },
+              "due_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Optional absolute RFC3339 due time."
+              },
+              "timezone": {
+                "type": "string",
+                "description": "Optional IANA time zone name."
+              },
+              "notify_before_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Optional early notification lead time in milliseconds."
+              },
+              "instanceId": {
+                "type": "string",
+                "description": "Optional list id from the reminders/list source."
+              },
+              "location": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "targets": [
+            "reminders/list"
+          ],
+          "destructive": false,
+          "requiresConfirmation": false,
+          "callerPermissions": []
+        },
+        {
+          "name": "send_to_agent",
+          "description": "Send a message or verbatim voice transcript to Tasker, optionally targeting a configured profile from agent/chats.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Message or transcript to send to Tasker."
+              },
+              "chat_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Optional Tasker profile id or name from agent/chats."
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          "targets": [
+            "agent/chats"
+          ],
+          "destructive": false,
+          "requiresConfirmation": false,
+          "callerPermissions": []
+        },
+        {
+          "name": "trigger_tasker",
+          "description": "Trigger a custom Tasker automation or event on the user's phone with optional text, original utterance, and structured variables.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Short Tasker event or task identifier (e.g. 'camera_shutter', 'car_climate', 'toggle_lights')."
+              },
+              "text": {
+                "type": "string",
+                "description": "Optional message or command text for Tasker."
+              },
+              "original_utterance": {
+                "type": "string",
+                "description": "Pass the user's exact original spoken phrasing when available."
+              },
+              "variables": {
+                "type": "object",
+                "description": "Optional key/value variables to pass to Tasker."
+              }
+            },
+            "required": [
+              "event"
+            ],
+            "additionalProperties": false
+          },
+          "destructive": false,
+          "requiresConfirmation": false,
+          "callerPermissions": []
+        }
+      ]
+    }
+  }
+}

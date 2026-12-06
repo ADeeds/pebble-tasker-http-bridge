@@ -1,0 +1,68 @@
+# Pebble Tasker (Index Plugin)
+
+An Index-only Pebble 2.0 plugin (`.pbw`) that routes Pebble Index notes, reminders, list items, direct Hold-to-Talk transcripts, and custom agent triggers to **Tasker** on Android over local loopback HTTP (`http://127.0.0.1:1821/pebble-tasker`) — with zero cloud dependencies and full support for background execution while the phone is locked.
+
+## How It Works
+
+1. **Pebble App (`src/plugin/index.js`)** exposes Index's four plugin integration surfaces:
+   - **Notes** (`create_note` + `notes/configured` + `notes/destination`): receives the **100% verbatim** spoken transcript.
+   - **Reminders & Lists** (`create_reminder` + `reminders/configured` + `reminders/list`): receives the parsed title, RFC3339 due time (`dueIso`, UTC `deadline`, `dueEpochMs`), `timezone`, `notify_before_seconds`, and user-configured named `list`.
+   - **Agent / Direct Hold-to-Talk** (`send_to_agent` + `agent/configured` + `agent/chats`): receives the **100% verbatim** transcript when Hold & Talk / Double-click & hold routes directly to Tasker, or targeted `"Tell Tasker <profile> to ..."` commands, and returns Tasker's `HTTP Response` text back to Index.
+   - **Custom MCP Tool** (`trigger_tasker`): lets the Index Agent invoke arbitrary Tasker automations with `{ event, text, original_utterance, variables }`.
+2. **Instant Single / Double / Triple Clicks:** In **Index Settings → Button Switchboard**, point Click / Double click / Triple click **Webhook** to `http://127.0.0.1:1821/index-gesture`. Both the plugin and Button Switchboard hit the **same** local Tasker `HTTP Request` listener.
+
+## JSON Metadata Reference
+
+Every plugin POST to `/pebble-tasker` includes:
+- Headers: `Content-Type: application/json`, `X-Pebble-Plugin: pebble-tasker`, `X-Pebble-Action: <action>`, and optional `Authorization: Bearer <token>`.
+- Common body fields: `source` (`"pebble-tasker-plugin"`), `pluginVersion`, `deliveryId`, `action`, `messageType` (`"note" | "reminder" | "agent" | "task" | "test"`), `text`, `textOrigin`, `timestamp` (filename-safe ISO with dashes), `timestampIso`, `timestampMs`, `deviceTimezone`, `rawArgs`.
+- Action-specific fields:
+  - `create_note`: `destinationId`, `location?`
+  - `create_reminder`: `title`, `dueIso`, `deadline`, `dueEpochMs`, `timezone`, `notifyBeforeMs`, `notify_before_seconds`, `listId`, `list`, `location?`
+  - `send_to_agent`: `message`, `chatId`, `profile`
+  - `trigger_tasker`: `event`, `originalUtterance`, `variables`
+
+## Tasker Setup
+
+1. Create a Profile: **Event → Net → HTTP Request**
+   - **Port:** `1821`
+   - **Method:** `POST`
+   - **Path:** `*`
+   - **Quick Response:** `OK` (or leave blank and end your Task with an **HTTP Response** action using Request ID `%http_request_id`, Status `200`, and Body `{"text":"Done"}`).
+2. Add a **Code → JavaScriptlet** action at the top of your Task and paste [`tasker/pebble_index_router.js`](tasker/pebble_index_router.js) (or reference it as a file).
+3. Branch on the normalized local variables set by the router:
+   - `%pebble_type`: `note`, `reminder`, `agent`, `task`, `test`, `click`, `double-click`, `triple-click`, `single-click-hold`, `double-click-hold`
+   - `%pebble_source`: `plugin` or `switchboard`
+   - `%pebble_text`: primary text / verbatim transcript
+   - `%pebble_clicks`: click count (`1`, `2`, `3`)
+   - `%pebble_title`, `%pebble_deadline`, `%pebble_due_iso`, `%pebble_due_epoch_ms`, `%pebble_notify_before_seconds`, `%pebble_list`, `%pebble_profile`, `%pebble_event`, `%pebble_timestamp`, `%pebble_payload`
+
+## Development, Testing, and Packaging
+
+```bash
+# Run unit + local HTTP integration + PBW packaging tests
+npm test
+
+# Build build/pebble-tasker.pbw (manifestVersion 2 plugin-only archive)
+npm run build
+```
+
+## Sideloading & Debugging on Android
+
+1. Push `build/pebble-tasker.pbw` to your phone:
+   ```bash
+   adb push build/pebble-tasker.pbw /sdcard/Download/pebble-tasker.pbw
+   ```
+2. Open `pebble-tasker.pbw` from the Android Files app (or share it to the Pebble app) to install it into **Apps → Plugins**.
+3. Open **Apps → Plugins → Tasker → Settings**, tap **Send Test Event to Tasker**, and approve the **Local Network** permission prompt.
+4. Tail plugin logs live over `adb`:
+   ```bash
+   adb logcat -s JsPlugin-Tasker:*
+   ```
+
+## Publishing to the Pebble App Store
+
+```bash
+pebble login
+pebble publish build/pebble-tasker.pbw
+```

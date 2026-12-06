@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasker for Pebble Index</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --surface: rgba(128, 128, 128, 0.12);
+      --border: rgba(128, 128, 128, 0.35);
+      --accent: #e54d2e;
+      --ok: #1b8a4b;
+      --warn: #b45309;
+      --err: #c92a2a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121212;
+        --surface: rgba(255, 255, 255, 0.08);
+        --border: rgba(255, 255, 255, 0.22);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px 16px 36px;
+      font: 15px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background: var(--bg);
+    }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    h2 { font-size: 16px; margin: 20px 0 8px; }
+    p { margin: 6px 0; }
+    .hint { opacity: 0.75; font-size: 13px; }
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface);
+      margin-right: 6px;
+    }
+    .pill.ok { color: var(--ok); }
+    .pill.warn { color: var(--warn); }
+    .pill.err { color: var(--err); }
+    .card {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    label.field {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin: 12px 0 5px;
+    }
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    textarea {
+      width: 100%;
+      padding: 10px 11px;
+      font-size: 15px;
+      font-family: inherit;
+      color: inherit;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    textarea { min-height: 74px; resize: vertical; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 8px 0;
+      font-size: 14px;
+    }
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      padding: 10px 15px;
+      border: 0;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--accent);
+      color: #ffffff;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: var(--surface);
+      color: inherit;
+      border: 1px solid var(--border);
+    }
+    button:disabled { opacity: 0.5; }
+    #status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--surface);
+    }
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    ol, ul { padding-left: 20px; margin: 8px 0; }
+    li { margin: 5px 0; font-size: 13.5px; }
+  </style>
+</head>
+<body>
+  <h1>Tasker for Index</h1>
+  <p class="hint">Sends Index notes, reminders, lists, and voice transcripts to Tasker over local HTTP on your phone.</p>
+
+  <div style="margin-top: 10px;">
+    <span id="permPill" class="pill">Permission: checking…</span>
+    <span id="urlPill" class="pill">http://127.0.0.1:1821/pebble-tasker</span>
+  </div>
+
+  <div class="card">
+    <div class="check">
+      <input id="enabled" type="checkbox" checked>
+      <label for="enabled"><strong>Enable Tasker plugin</strong></label>
+    </div>
+
+    <div class="row">
+      <div style="flex: 2;">
+        <label class="field" for="host">Tasker Host</label>
+        <input id="host" type="text" value="127.0.0.1" placeholder="127.0.0.1">
+      </div>
+      <div style="flex: 1;">
+        <label class="field" for="port">Port</label>
+        <input id="port" type="number" value="1821" min="1" max="65535">
+      </div>
+    </div>
+
+    <label class="field" for="path">Endpoint Path</label>
+    <input id="path" type="text" value="/pebble-tasker" placeholder="/pebble-tasker">
+
+    <label class="field" for="token">Optional Bearer Secret (stored encrypted)</label>
+    <input id="token" type="password" placeholder="Leave blank if unused">
+    <div class="buttons">
+      <button id="saveTokenBtn" class="secondary" type="button">Save Secret</button>
+      <button id="clearTokenBtn" class="secondary" type="button">Clear Secret</button>
+      <span id="tokenHint" class="hint" style="align-self: center;">No secret set</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top: 0;">Index Destinations</h2>
+    <div class="check">
+      <input id="enableNotes" type="checkbox" checked>
+      <label for="enableNotes">Notes (<code>create_note</code> — verbatim transcript)</label>
+    </div>
+    <div class="check">
+      <input id="enableReminders" type="checkbox" checked>
+      <label for="enableReminders">Reminders &amp; Lists (<code>create_reminder</code>)</label>
+    </div>
+    <div class="check">
+      <input id="enableAgent" type="checkbox" checked>
+      <label for="enableAgent">Agent &amp; Hold-to-Talk (<code>send_to_agent</code>)</label>
+    </div>
+
+    <label class="field" for="reminderLists">Named Reminder Lists (one per line)</label>
+    <textarea id="reminderLists" placeholder="Shopping&#10;Todo"></textarea>
+
+    <label class="field" for="agentProfiles">Named Tasker Profiles (one per line)</label>
+    <textarea id="agentProfiles" placeholder="Default&#10;Home"></textarea>
+  </div>
+
+  <div class="buttons">
+    <button id="saveBtn" type="button">Save Settings</button>
+    <button id="testBtn" class="secondary" type="button">Send Test Event to Tasker</button>
+  </div>
+
+  <div id="status">Waiting for plugin…</div>
+
+  <div class="card">
+    <details>
+      <summary>Tasker &amp; Single / Double / Triple Click Setup</summary>
+      <ol>
+        <li>In Tasker, create a Profile: <strong>Event → Net → HTTP Request</strong>.</li>
+        <li>Set <strong>Port</strong> to <code>1821</code>, <strong>Method</strong> to <code>POST</code>, and <strong>Path</strong> to <code>*</code>.</li>
+        <li>Set <strong>Quick Response</strong> to <code>OK</code> (or end your Task with an <strong>HTTP Response</strong> action returning text or <code>{"text":"Done"}</code>).</li>
+        <li>In your Task, parse <code>%http_request_body</code> (or run <code>tasker/pebble_index_router.js</code> in a JavaScriptlet).</li>
+      </ol>
+      <p><strong>For instant Single / Double / Triple Click events:</strong></p>
+      <p class="hint">In Index Settings → Button Switchboard, set Click / Double click / Triple click to <strong>Webhook</strong> and paste:</p>
+      <div class="buttons">
+        <code id="gestureUrl" style="padding: 8px 10px;">http://127.0.0.1:1821/index-gesture</code>
+        <button id="copyGestureBtn" class="secondary" type="button">Copy URL</button>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    var ready = false;
+    var statusEl = document.getElementById('status');
+    var permPill = document.getElementById('permPill');
+    var urlPill = document.getElementById('urlPill');
+    var gestureUrlEl = document.getElementById('gestureUrl');
+    var tokenHintEl = document.getElementById('tokenHint');
+
+    var enabledEl = document.getElementById('enabled');
+    var hostEl = document.getElementById('host');
+    var portEl = document.getElementById('port');
+    var pathEl = document.getElementById('path');
+    var tokenEl = document.getElementById('token');
+    var enableNotesEl = document.getElementById('enableNotes');
+    var enableRemindersEl = document.getElementById('enableReminders');
+    var enableAgentEl = document.getElementById('enableAgent');
+    var reminderListsEl = document.getElementById('reminderLists');
+    var agentProfilesEl = document.getElementById('agentProfiles');
+
+    var saveBtn = document.getElementById('saveBtn');
+    var testBtn = document.getElementById('testBtn');
+    var saveTokenBtn = document.getElementById('saveTokenBtn');
+    var clearTokenBtn = document.getElementById('clearTokenBtn');
+    var copyGestureBtn = document.getElementById('copyGestureBtn');
+
+    function setStatus(text) {
+      statusEl.textContent = text;
+    }
+
+    function send(msg) {
+      return Pebble.sendMessage('plugin', msg);
+    }
+
+    function renderPermission(perm) {
+      permPill.className = 'pill ' + (perm === 'granted' ? 'ok' : (perm === 'denied' ? 'err' : 'warn'));
+      permPill.textContent = 'LocalNetwork: ' + (perm || 'unknown');
+    }
+
+    function renderState(state) {
+      if (!state || !state.config) return;
+      var c = state.config;
+      enabledEl.checked = Boolean(c.enabled);
+      hostEl.value = c.host || '127.0.0.1';
+      portEl.value = c.port || 1821;
+      pathEl.value = c.path || '/pebble-tasker';
+      enableNotesEl.checked = Boolean(c.enableNotes);
+      enableRemindersEl.checked = Boolean(c.enableReminders);
+      enableAgentEl.checked = Boolean(c.enableAgent);
+      reminderListsEl.value = (c.reminderLists || []).join('\n');
+      agentProfilesEl.value = (c.agentProfiles || []).join('\n');
+      tokenHintEl.textContent = state.hasToken ? 'Bearer secret saved' : 'No secret set';
+      urlPill.textContent = state.url || ('http://' + hostEl.value + ':' + portEl.value + pathEl.value);
+      gestureUrlEl.textContent = 'http://' + (c.host || '127.0.0.1') + ':' + (c.port || 1821) + '/index-gesture';
+      renderPermission(state.permission);
+    }
+
+    function collectConfig() {
+      return {
+        enabled: enabledEl.checked,
+        host: hostEl.value.trim(),
+        port: Number(portEl.value),
+        path: pathEl.value.trim(),
+        enableNotes: enableNotesEl.checked,
+        enableReminders: enableRemindersEl.checked,
+        enableAgent: enableAgentEl.checked,
+        reminderLists: reminderListsEl.value,
+        agentProfiles: agentProfilesEl.value
+      };
+    }
+
+    async function init() {
+      if (ready) return;
+      ready = true;
+      try {
+        var state = await send({ type: 'getState' });
+        renderState(state);
+        setStatus('Loaded. Tap "Send Test Event to Tasker" to verify your Tasker listener.');
+      } catch (e) {
+        setStatus('Could not load plugin state: ' + (e && e.message ? e.message : e));
+      }
+    }
+
+    Pebble.addEventListener('ready', function (e) {
+      if (!e || !e.target || e.target === 'plugin') {
+        init();
+      }
+    });
+
+    // Fallback in case the ready event fired before script execution.
+    setTimeout(init, 250);
+
+    saveBtn.addEventListener('click', async function () {
+      saveBtn.disabled = true;
+      setStatus('Saving settings…');
+      try {
+        var res = await send({ type: 'saveConfig', config: collectConfig() });
+        if (!res.ok) {
+          setStatus('Error: ' + (res.error || 'Could not save settings.'));
+        } else {
+          renderState(res);
+          setStatus('Settings saved.');
+        }
+      } catch (e) {
+        setStatus('Save failed: ' + (e && e.message ? e.message : e));
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    testBtn.addEventListener('click', async function () {
+      testBtn.disabled = true;
+      setStatus('Sending test event to Tasker…');
+      try {
+        var cfg = collectConfig();
+        var res = await send({
+          type: 'sendTestEvent',
+          host: cfg.host,
+          port: cfg.port,
+          path: cfg.path
+        });
+        renderPermission(res.permission);
+        if (res.ok) {
+          setStatus('Success (HTTP ' + res.status + '): ' + (res.replyText || 'OK'));
+        } else {
+          setStatus('Failed: ' + (res.error || res.code || 'Unknown error'));
+        }
+      } catch (e) {
+        setStatus('Test failed: ' + (e && e.message ? e.message : e));
+      } finally {
+        testBtn.disabled = false;
+      }
+    });
+
+    saveTokenBtn.addEventListener('click', async function () {
+      try {
+        var res = await send({ type: 'setToken', token: tokenEl.value });
+        tokenEl.value = '';
+        renderState(res);
+        setStatus(res.tokenSaved ? 'Bearer secret saved to secure storage.' : 'Bearer secret cleared.');
+      } catch (e) {
+        setStatus('Could not save secret: ' + (e && e.message ? e.message : e));
+      }
+    });
+
+    clearTokenBtn.addEventListener('click', async function () {
+      try {
+        var res = await send({ type: 'clearToken' });
+        tokenEl.value = '';
+        renderState(res);
+        setStatus('Bearer secret cleared.');
+      } catch (e) {
+        setStatus('Could not clear secret: ' + (e && e.message ? e.message : e));
+      }
+    });
+
+    copyGestureBtn.addEventListener('click', async function () {
+      var url = gestureUrlEl.textContent;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+          setStatus('Copied ' + url);
+          return;
+        }
+      } catch (e) {
+        // Fallback below.
+      }
+      var ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      setStatus('Copied ' + url);
+    });
+  </script>
+</body>
+</html>
