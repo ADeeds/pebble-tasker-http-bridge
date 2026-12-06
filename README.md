@@ -45,6 +45,12 @@ Every plugin POST to `/tasker-http-bridge` includes:
    - `%pebble_clicks`: click count (`1`, `2`, `3`)
    - `%pebble_title`, `%pebble_deadline`, `%pebble_due_iso`, `%pebble_due_epoch_ms`, `%pebble_notify_before_seconds`, `%pebble_list`, `%pebble_profile`, `%pebble_event`, `%pebble_timestamp`, `%pebble_payload`
 
+## Security Considerations
+
+- **Network exposure:** Tasker's **HTTP Request** Event binds to all interfaces (`0.0.0.0:1821`), not just loopback. Keep the `%http_request_ip_address_v4` localhost guard (`Stop` if `!~ 127.0.0.1/::ffff:127.0.0.1/::1`) so other devices on your Wi-Fi/LAN cannot hit your Tasker endpoint.
+- **Same-device limitation:** Checking the client IP alone does **not** isolate callers on the same phone — **any other installed Android app** with `INTERNET` permission can send HTTP requests to `127.0.0.1:1821` and pass the localhost check.
+- **Recommended mitigation:** Set a **Bearer Secret** in the plugin's Settings (stored encrypted via `Pebble.secureStorage`), add the matching `Authorization: Bearer <secret>` header to any Button Switchboard webhooks, and verify it in Tasker (via `%expected_token` + `%pebble_authorized` in [`tasker/pebble_index_router.js`](tasker/pebble_index_router.js) or by checking `%http_request_headers()`).
+
 ## Development, Testing, and Packaging
 
 ```bash
