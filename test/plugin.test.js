@@ -449,3 +449,19 @@ test('pack-plugin-pbw.py builds a valid manifestVersion 2 plugin-only .pbw', () 
   assert.equal(appinfo.plugin.sources.length, 6);
   assert.equal(appinfo.plugin.actions.length, 4);
 });
+
+test('Tasker_HTTP_Bridge_Sample.tsk.xml is valid and sanitized', () => {
+  const xmlPath = path.join(ROOT, 'tasker/Tasker_HTTP_Bridge_Sample.tsk.xml');
+  assert.ok(fs.existsSync(xmlPath), 'tasker/Tasker_HTTP_Bridge_Sample.tsk.xml should exist');
+  const xml = fs.readFileSync(xmlPath, 'utf8');
+  assert.ok(xml.includes('<TaskerData'));
+  assert.ok(xml.includes('<code>339</code>'));
+  assert.ok(xml.includes('<Bundle sr="arg0">'));
+  assert.ok(xml.includes('<Int sr="arg1" val="1"/>'));
+  assert.ok(xml.includes('<Str sr="arg2" ve="3">http://192.0.2.10:8080/webhooks/example</Str>'));
+  assert.ok(xml.includes('<Str sr="arg3" ve="3">'));
+  assert.ok(xml.includes('<Str sr="arg5" ve="3">%http_request_body</Str>'));
+  assert.ok(xml.includes('<Int sr="arg12" val="1"/>'));
+  assert.ok(xml.includes('YOUR_WEBHOOK_SECRET'));
+  assert.equal(/\b10\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(xml), false);
+});
