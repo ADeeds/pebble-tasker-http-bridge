@@ -242,3 +242,5 @@ pebble publish \
 ## License
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
+
+This project is an independent community plugin and is not affiliated with or endorsed by Pebble (Core Devices) or Tasker (joaomgcd).
